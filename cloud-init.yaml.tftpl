@@ -1,0 +1,17 @@
+#cloud-config
+# HTTPWall on first boot: the installer adds the signed repository and the package; a given configuration is
+# checked with `httpwall config check` before the service starts with it.
+%{ if config != "" ~}
+write_files:
+  - path: /run/httpwall-cloud-init/httpwall.toml
+    permissions: "0640"
+    content: |
+      ${indent(6, config)}
+%{ endif ~}
+runcmd:
+  - [sh, -c, "curl -fsSL ${installer_url} -o /run/httpwall-get.sh && sh /run/httpwall-get.sh ${args}"]
+%{ if config != "" ~}
+  - [sh, -c, "httpwall config check --file /run/httpwall-cloud-init/httpwall.toml && install -m 0640 -g httpwall /run/httpwall-cloud-init/httpwall.toml /etc/httpwall/httpwall.toml"]
+%{ endif ~}
+  - [systemctl, enable, --now, httpwall-firewall, httpwall]
+  - [systemctl, restart, httpwall]
